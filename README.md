@@ -124,5 +124,4 @@ If feedback is missing or an action stalls, check the journal before retrying.
 - [X873 V2.0 hardware and pin diagrams](https://suptronics.com/Raspberrypi/Storage/x873-v2.0_hardware.html)
 - [Original Bookworm implementation](https://github.com/suptronics/x873v2.0/blob/HEAD/x873-bookworm.sh)
 - [Legacy setup instructions](https://suptronics.com/Raspberrypi/Storage/x873-v2.0_software.html)
-- [Geekworm X735 service reference](https://github.com/geekworm-com/x735-script)
 - [Bookworm GPIO ownership caveat](https://manpages.debian.org/bookworm/gpiod/gpioset.1.en.html)
