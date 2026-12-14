@@ -1,0 +1,15 @@
+#!/usr/bin/python3 -I
+# Ask the running owner of GPIO23 only. by codex on 2026.12.14
+import socket
+
+with socket.socket(socket.AF_UNIX) as client:
+    client.settimeout(3)
+    try:
+        client.connect("/run/x873/control")
+        client.sendall(b"OFF\n")
+        reply = client.makefile("rb").read(32)
+    except OSError as error:
+        raise SystemExit(f"{error}. Check sudo and x873.service before retrying.")
+    if reply != b"accepted":
+        raise SystemExit("No confirmation. Check journalctl -u x873.service")
+    print("X873 request accepted. Check the board for shutdown.")

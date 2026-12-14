@@ -1,0 +1,17 @@
+# X873 V2.0 engineering follow-up
+
+Open questions for future investigation. Neither requires measurements from
+the user during routine functional testing. Baseline: [SupTronics Bookworm
+script](https://github.com/suptronics/x873v2.0/blob/HEAD/x873-bookworm.sh).
+
+- [ ] **BCM17 lifetime during shutdown.** The reference exports BOOT via sysfs,
+  drives it high and never explicitly unexports it. Our libgpiod request ends
+  when systemd stops the daemon. Does the board keep the Pi powered until the
+  filesystems are unmounted? If premature power loss or filesystem recovery
+  occurs, compare BOOT release and supply loss with serial shutdown logs.
+- [ ] **BCM23 request and BCM4 response.** The reference drives BUTTON high
+  for two seconds, then low. An independent loop handles BCM4. Our daemon
+  monitors BCM4 concurrently but waits for BCM23 to return low before issuing
+  the OS action. What waveform and shutdown margin does the board actually
+  provide? If shutdown stalls, reboots or cuts power too early, compare logs
+  with a simultaneous capture of BCM23 and BCM4 when equipment is available.

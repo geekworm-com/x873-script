@@ -1,0 +1,22 @@
+# Keep the GPIO owner alive during normal operation. by codex on 2026.12.14
+[Unit]
+Description=Geekworm X873 V2.0 power controller
+After=local-fs.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 -I /usr/local/lib/x873/x873.py
+RuntimeDirectory=x873
+RuntimeDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
