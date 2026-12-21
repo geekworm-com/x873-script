@@ -10,14 +10,9 @@ The `bookworm` branch requires **libgpiod 1.x**. For Raspberry Pi OS Trixie,
 use the [`main` branch](https://github.com/geekworm-com/x873-script/tree/main).
 Check your OS with `cat /etc/os-release` if unsure.
 
-Installation, upgrades, rollback and removal use Bash and standard Linux tools.
+Use a clean test image. Check the pogo pins and make sure GPIO4, GPIO17 and
+GPIO23 are free. Disable conflicting overlays such as 1-Wire on GPIO4.
 No PWM overlay or fan service is needed.
-
-Check the pogo pins and make sure GPIO4, GPIO17 and GPIO23 are free. Disable
-conflicting overlays such as 1-Wire on GPIO4. If migrating from a legacy
-installation, back up your files, retire the old X873 process and disable its
-startup entry first. Remove any obsolete x873off shell alias. Never use the
-legacy installer as a shutdown command.
 
 On the test Pi, save your work before starting. Installation starts the
 power monitor and enables it at boot after the first valid idle sample.
@@ -56,34 +51,18 @@ The command sends a button pulse. A successful command alone does not confirm
 power removal. Check the board LED and the next startup. A normal OS shutdown
 may leave the shield powered. See the [functional checklist](TODO.md#board-checks).
 
-## Upgrade or uninstall
+## Uninstall
 
-Keep your previous copy. Stop the service on a test system before upgrading.
-The installer checks previously installed files for local changes before upgrading.
-Keep `install.sh` and `uninstall.sh` together for shared checks and rollback.
-Run these commands in your Git checkout.
-
-```sh
-git fetch origin
-git switch bookworm
-git pull --ff-only
-sudo bash x873-power.sh check
-sudo systemctl stop x873.service
-sudo bash install.sh
-```
-
-To remove a managed installation from this directory:
+Use the same checkout you installed from. Before switching branches or
+installing a newer build, remove the current installation first.
 
 ```sh
 sudo bash uninstall.sh
 ```
 
-Uninstall stops and disables the service and removes the tracked files.
-Packages, logs and directories remain. To go back to v0.1.0, uninstall
-v0.2.3 first, then follow the instructions in the retained version.
-If deployment or startup fails, the installer attempts to restore the previous
-files and boot settings. It leaves the monitor stopped for inspection. Check
-the journal and boot settings before restarting the service manually.
+The uninstaller checks the five files before stopping the service. It refuses
+to remove files that differ from this checkout. If startup fails, check the
+logs below and run the uninstaller before retrying.
 
 ## Troubleshooting
 

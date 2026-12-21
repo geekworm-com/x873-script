@@ -11,7 +11,7 @@ Record the OS version, board revision and jumper position. Follow the
 - [ ] Hold for 3 seconds. Check for slow blinking and power-off, then a single-press restart.
 - [ ] Repeat with `sudo x873off`. Verify power-off at the board even if SSH disconnects.
 - [ ] Disconnect power before changing the auto-on jumper. Test power restoration in both positions.
-- [ ] Verify upgrade, rollback and removal. Check that unrelated files are unchanged.
+- [ ] Install, uninstall and reinstall from the same checkout. Check that unrelated files are unchanged.
 
 Stop on unexpected power loss or filesystem warnings. After startup, check
 `sudo journalctl -b -p warning` and save the [service logs](README.md#troubleshooting).
