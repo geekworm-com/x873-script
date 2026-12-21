@@ -1,146 +1,74 @@
 #!/bin/bash
-# Adapt shared GPIO calls for X873 without changing the common scripts. by codex on 2026.12.21
+# Let the shared scripts handle timing. Keep board and service guards here. by codex on 2026.12.22
 set -eu
-export LC_ALL=C
-runtime=/run/x873
-here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+cd -- "$(dirname -- "$0")"
+run=/run/x873
+die() { echo "$*" >&2; exit 1; }
 
-detect_tools() {
-    local tool version major
-    # Reject mismatched GPIO tools before claiming lines. by codex on 2026.12.21
-    api=2
-    for tool in gpioset gpioget; do
-        version=$(gpio_tool "$tool" --version) || return 1
-        [[ $version =~ libgpiod\)\ v?([12])\. ]] || {
-            echo "Unsupported $tool version: $version" >&2
-            return 1
-        }
-        major=${BASH_REMATCH[1]}
-        [[ $api == "$major" ]] || {
-            echo "main targets Trixie with libgpiod 2.x. For Bookworm, use the bookworm branch." >&2
-            return 1
-        }
-    done
+grep -aq '^Raspberry Pi 4 Model B' /proc/device-tree/model &&
+    gpiodetect | grep -q '^gpiochip0 .*bcm2711' || die "Expected Pi 4B and BCM2711 gpiochip0"
+for tool in gpioset gpioget; do
+    version=$("$tool" --version)
+    [[ $version =~ libgpiod\)\ v?2\. ]] || die "main requires libgpiod 2.x"
+done
+[[ ${1:-} != check ]] || exit 0
+
+# Linux uptime has two fractional digits. Keep the 10-second guard independent of wall time.
+recent_request() {
+    read -r uptime _ < /proc/uptime
+    now=${uptime/./}
+    [[ -f $run/request ]] || return 1
+    read -r last < "$run/request"
+    (( 10#$now - 10#$last < 1000 ))
 }
 
-check_board() {
-    grep -aq '^Raspberry Pi 4 Model B' /proc/device-tree/model &&
-        gpiodetect | grep -E '^gpiochip0 .*bcm2711' >/dev/null || {
-        echo "Expected Raspberry Pi 4 Model B and BCM2711 gpiochip0" >&2
-        return 1
-    }
-    detect_tools
+gpioget() {
+    local value
+    if [[ -n ${owner:-} ]]; then kill -0 "$owner" || die "GPIO17 holder lost"; fi
+    value=$(command gpioget "$@") || die "Cannot read GPIO4"
+    [[ $value == 0 || $value == 1 ]] || die "Invalid GPIO4 value"
+    echo "$value"
 }
 
-clock_ms() {
-    local seconds fraction rest
-    IFS=' .' read -r seconds fraction rest </proc/uptime
-    fraction=${fraction}000
-    now=$((10#$seconds * 1000 + 10#${fraction:0:3}))
-}
-
-# Scope GPIO ownership and command checks to this controller.
-gpio_tool() { command "$@"; }
-
-read_signal() {
-    local sample
-    sample=$(gpio_tool gpioget --numeric -c 0 4) || return 1
-    [[ $sample == 0 || $sample == 1 ]] || return 1
-    printf '%s\n' "$sample"
-}
-
-request_off() {
-    local last
-    exec 9>"$runtime/lock"
-    flock -n 9 || return 1
-    [[ -f $runtime/ready && $(read_signal) == 0 ]] || {
-        echo "X873 is busy or not armed" >&2
-        return 1
-    }
-    clock_ms
-    if [[ -f $runtime/request ]]; then
-        read -r last < "$runtime/request"
-        (( now - last >= 10000 )) || { echo "Request already pending" >&2; return 1; }
-    fi
-    echo "$now" > "$runtime/pending"
-    mv "$runtime/pending" "$runtime/request"
-    gpioset() {
-        [[ $* == '-c 0 -t 2s,0 23=1' ]] || return 1
-        gpio_tool gpioset "$@"
-    }
-    source "$here/xSoft.sh" 0 23
-}
-
-cleanup() {
-    rm -f "$runtime/ready"
-    if [[ -n ${owner:-} ]]; then
-        kill "$owner" 2>/dev/null || true
-        wait "$owner" 2>/dev/null || true
-    fi
-}
-
-start_holder() { exec gpioset "$@"; }
-
-hold_boot() {
-    start_holder -c 0 17=1 &
-    owner=$!
-    sleep 0.1
-    kill -0 "$owner"
-}
-
-monitor() {
-    trap cleanup EXIT
-    trap 'exit 0' TERM INT
-
-    # Keep the BOOT holder in the service and wait for an idle input.
-    gpioset() {
-        [[ $* == '-z -c 0 17=1' ]] || return 1
-        hold_boot
-        local level
-        while true; do
-            kill -0 "$owner" || return 1
-            level=$(read_signal)
-            [[ $level == 0 ]] && break
-            sleep 0.1
-        done
-        echo "X873 v0.2.3 monitoring GPIO4 with libgpiod $api.x"
-        : > "$runtime/ready"
-    }
-    gpioget() {
-        [[ $* == '--numeric -c 0 4' ]] || return 1
-        kill -0 "$owner" || return 1
-        read_signal || { echo "Invalid GPIO4 read" >&2; return 1; }
-    }
-    # The root service accepts only the two actions emitted by xPWR.sh.
-    sudo() {
-        local last
-        [[ $* == reboot || $* == poweroff ]] || return 1
-        kill -0 "$owner" || return 1
-        if [[ $1 == reboot && -f $runtime/request ]]; then
-            read -r last < "$runtime/request"
-            clock_ms
-            if (( now - last < 10000 )); then
-                echo "Unexpected reboot pulse during shutdown, refusing reboot" >&2
-                return 1
-            fi
-        fi
-        rm -f "$runtime/ready"
-        systemctl --no-block "$1"
-        sleep 30
-        echo "Still waiting for systemd to stop the service" >&2
-        wait "$owner" || true
-        return 1
-    }
-    source "$here/xPWR.sh"
-    main 0 4 17
-}
-
-if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
-    check_board
-    case ${1:-} in
-        monitor) monitor ;;
-        off) request_off ;;
-        check) echo "Detected libgpiod $api.x" ;;
-        *) exit 2 ;;
-    esac
+if [[ ${1:-} == off ]]; then
+    exec 9>"$run/lock"
+    flock -n 9 && [[ -f $run/ready && $(gpioget --numeric -c 0 4) == 0 ]] || die "X873 is busy"
+    if recent_request; then die "Shutdown already requested"; fi
+    echo "$now" > "$run/pending"
+    mv "$run/pending" "$run/request"
+    exec /bin/bash ./xSoft.sh 0 23
 fi
+[[ ${1:-} == monitor ]] || die "Expected check, monitor or off"
+
+# Keep BOOT asserted until systemd stops this process. Arm only after an idle sample.
+gpioset() {
+    [[ $* == "-z -c 0 17=1" ]] || die "Unexpected BOOT pin"
+    command gpioset -c 0 17=1 &
+    owner=$!
+    trap 'rm -f "$run/ready"; kill "$owner" 2>/dev/null || true' EXIT
+    trap 'exit 0' TERM INT
+    sleep 0.1
+    while true; do
+        level=$(gpioget --numeric -c 0 4)
+        [[ $level == 0 ]] && break
+        sleep 0.1
+    done
+    echo "X873 monitoring GPIO4"
+    : > "$run/ready"
+}
+
+# xPWR.sh calls sudo. This service already runs as root.
+sudo() {
+    [[ $* == poweroff || $* == reboot ]] || die "Unexpected power action"
+    kill -0 "$owner"
+    if [[ $1 == reboot ]] && recent_request; then die "Reboot blocked during shutdown"; fi
+    rm -f "$run/ready"
+    systemctl --no-block "$1"
+    sleep 30
+    echo "Waiting for systemd to stop X873" >&2
+    wait "$owner" || true
+    die "GPIO17 holder stopped before shutdown"
+}
+
+source ./xPWR.sh
+main 0 4 17
