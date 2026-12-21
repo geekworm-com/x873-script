@@ -39,6 +39,8 @@ sudo systemctl status x873.service --no-pager
 sudo x873off
 ```
 
+安装脚本会将 `x873off` 放到 `/usr/local/bin`。服务运行后，可在任意目录执行上述命令，无需设置别名。如果 sudo 找不到命令，请使用 `sudo /usr/local/bin/x873off`。
+
 命令执行成功只表示发出了按键脉冲。请观察电源指示灯，并确认下次可以正常开机。普通系统关机命令可能让扩展板继续供电。详见[实物测试清单](TODO.md#board-checks)。
 
 ## 卸载
