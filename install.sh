@@ -23,7 +23,7 @@ systemctl start x873.service
 for ((i=0; i<50; i++)); do
     if [[ -f /run/x873/ready ]] && systemctl is-active --quiet x873.service; then
         systemctl enable x873.service
-        echo "X873 v0.2.0 is monitoring GPIO4 and enabled at boot."
+        echo "X873 v0.2.1 is monitoring GPIO4 and enabled at boot."
         exit 0
     fi
     sleep 0.1

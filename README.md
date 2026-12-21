@@ -1,6 +1,6 @@
 # Geekworm X873 V2.0 power management
 
-**v0.2.0 test build for Raspberry Pi 4 Model B.** Hardware verification is
+**v0.2.1 test build for Raspberry Pi 4 Model B.** Hardware verification is
 pending. Use a disposable microSD image without valuable data. Confirm the
 shield revision yourself before installing. Software cannot identify the shield.
 
@@ -56,8 +56,8 @@ may leave the shield powered. See the [functional checklist](HARDWARE-TEST.md).
 ## Upgrade or uninstall
 
 Keep your previous copy. Stop the service on a test system before upgrading.
-The installer recognizes the v0.1.0 manifest and checks managed file contents
-before replacing the Python controller. For a Git checkout:
+The installer recognizes v0.1.0 and v0.2.0 manifests and checks managed file contents
+before upgrading. For a Git checkout:
 
 ```sh
 git pull --ff-only
@@ -73,7 +73,7 @@ sudo bash uninstall.sh
 
 Uninstall stops and disables the service and removes the tracked files.
 Packages, logs and directories remain. To go back to v0.1.0, uninstall
-v0.2.0 first, then follow the instructions in the retained version.
+v0.2.1 first, then follow the instructions in the retained version.
 File deployment errors trigger an attempt to restore the previous files.
 A service startup failure requires checking the logs and retrying or rolling
 back manually. Check boot enablement after any failure.
@@ -87,7 +87,7 @@ sudo journalctl -u x873.service -b -n 60 --no-pager
 sudo systemctl is-enabled x873.service
 ```
 
-Check for the monitoring message, GPIO4 durations and the requested action.
+Check for the monitoring message, GPIO errors and the requested action.
 For previous boot logs, use `sudo journalctl -u x873.service -b -1` if retained.
 If the controller reports busy, missing feedback or unexpected power loss,
 inspect the logs and contacts before retrying. Check for a competing GPIO
@@ -101,17 +101,31 @@ consumer with `gpioinfo gpiochip0` on v1 or `gpioinfo -c 0` on v2.
 | 17 | 11 | BOOT held high by a supervised gpioset process |
 | 23 | 16 | Software button driven high for about two seconds, then low |
 
-The Bash monitor samples GPIO4 with a 20 ms delay between reads and uses
-Linux uptime to measure the board signal. Button hold times and signal widths
-are different. A high input at startup must fall before arming. A measured
-width up to 200 ms is ignored. Over 200 through 600 ms requests reboot on
-release. Over 600 ms requests shutdown. Sampling and scheduling add uncertainty
-near thresholds. Read errors abort monitoring without requesting a power action.
+The X873 launcher selects the shared scripts by the installed GPIO tools.
+
+| Tools | Monitor | Software button |
+| --- | --- | --- |
+| 1.x (Bookworm) | [bookworm/xPWR.sh](bookworm/xPWR.sh) | [bookworm/xSoft.sh](bookworm/xSoft.sh) |
+| 2.x (Trixie) | [xPWR.sh](xPWR.sh) | [xSoft.sh](xSoft.sh) |
+
+The launcher passes chip 0 and offsets 4 and 17 to the monitor, and chip 0
+and offset 23 to the button script. Use the service and x873off to retain
+the board checks, GPIO ownership and error handling. Copies are installed
+under /usr/local/lib/x873. Other projects' scripts are left alone.
+See [shared script licensing](LICENSE.shared).
+
+The monitor polls every 200 ms when idle and every 20 ms during a pulse.
+The thresholds apply to the detected GPIO4 signal, separate from the time
+your finger holds the button. Up to 200 ms is ignored. Over 200 through
+600 ms requests reboot on release. Over 600 ms requests shutdown. Polling
+latency, scheduling and system clock changes can affect these measurements.
+The launcher waits for an idle input before arming and rejects invalid reads.
 
 The independent software button command uses timed requests on libgpiod 1.x
 and a timed toggle on 2.x. The monitor can request poweroff during the pulse.
-For up to 10 seconds after a software request, it ignores reboot pulses and
-rejects duplicate software requests. Missing shutdown feedback is logged.
+For 10 seconds after a software request, duplicate requests are rejected.
+An unexpected reboot pulse during that interval stops the monitor with an
+error so systemd can restart it. Check the journal if the board stays on.
 Line levels after release are unspecified. See [open questions](TODO.md).
 
 ## Simulation

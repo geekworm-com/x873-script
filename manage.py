@@ -10,7 +10,10 @@ import tempfile
 
 SOURCE = Path(__file__).resolve().parent
 UNIT = "x873.service"
-FILES = {"x873-power.sh": "usr/local/lib/x873/x873-power.sh",
+# Install byte-identical shared scripts privately. by codex on 2026.12.21
+SHARED = ("xPWR.sh", "xSoft.sh", "bookworm/xPWR.sh", "bookworm/xSoft.sh", "LICENSE.shared")
+FILES = {**{name: "usr/local/lib/x873/" + name for name in SHARED},
+         "x873-power.sh": "usr/local/lib/x873/x873-power.sh",
          "x873off": "usr/local/bin/x873off",
          UNIT: "etc/systemd/system/x873.service"}
 
@@ -34,6 +37,9 @@ def deploy(root, operation, ctl):
     previous = paths.copy()
     if operation != "install" and manifest.is_file() and not manifest.is_symlink():
         hashes = json.loads(manifest.read_text())
+        if not set(hashes).intersection(SHARED):
+            for name in SHARED:
+                previous.pop(name)
         if "x873.py" in hashes:
             previous.pop("x873-power.sh")
             previous["x873.py"] = legacy

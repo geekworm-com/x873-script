@@ -39,11 +39,23 @@ class Deployment(unittest.TestCase):
         current.rename(original)
         manifest = current.with_name("installed.json")
         hashes = json.loads(manifest.read_text())
+        for name in manage.SHARED:
+            hashes.pop(name)
+            (self.root / manage.FILES[name]).unlink()
         hashes["x873.py"] = hashes.pop("x873-power.sh")
         manifest.write_text(json.dumps(hashes))
         self.deploy("upgrade")
         self.assertFalse(original.exists())
         self.assertTrue(current.is_file())
+
+    def test_shared_files(self):
+        self.deploy("install")
+        for name in manage.SHARED:
+            self.assertEqual((self.root / manage.FILES[name]).read_bytes(),
+                             (manage.SOURCE / name).read_bytes())
+        self.deploy("uninstall")
+        for name in manage.SHARED:
+            self.assertFalse((self.root / manage.FILES[name]).exists())
 
     def test_enablement_restored(self):
         self.deploy("install")

@@ -1,4 +1,4 @@
-# X873 V2.0 functional checks — v0.2.0
+# X873 V2.0 functional checks — v0.2.1
 
 All board tests pending. Repeat on Bookworm and Trixie. Use a disposable microSD image without valuable data.
 Record the OS version, board revision, jumper setting and observed result.
@@ -18,7 +18,7 @@ Stop on unexpected power loss or filesystem errors.
       does not prove power-off.
 - [ ] With supply disconnected, change the auto-on jumper. Check startup on
       supply restoration in both positions.
-- [ ] Check a v0.1.0 upgrade, rollback and uninstall on the test image. Confirm unrelated
+- [ ] Check upgrades from v0.1.0 and v0.2.0, rollback and uninstall on the test image. Confirm unrelated
       rc.local entries and shell profiles are unchanged.
 
 Use `sudo journalctl -u x873.service -b -1` for the previous boot if retained.
