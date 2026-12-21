@@ -18,7 +18,7 @@ script](https://github.com/suptronics/x873v2.0/blob/HEAD/x873-bookworm.sh).
 
 ## Shared script provenance
 
-The root scripts match Geekworm's Trixie revision 01c6fcc.
-The Bookworm scripts come from main revision 8018ed2. The only local edit
-is changing SLEEP from 4 to 2 seconds in bookworm/xSoft.sh to match the
-X873 button pulse (by codex on 2026.12.21). Keep GPIO offsets in the launcher.
+The shared scripts come from Geekworm revision 8018ed2. The only local
+edit is changing SLEEP from 4 to 2 seconds in xSoft.sh to match the X873
+button pulse (by codex on 2026.12.21).
+Keep GPIO offsets in the launcher.
