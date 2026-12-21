@@ -11,7 +11,7 @@ import tempfile
 SOURCE = Path(__file__).resolve().parent
 UNIT = "x873.service"
 # Install byte-identical shared scripts privately. by codex on 2026.12.21
-SHARED = ("xPWR.sh", "xSoft.sh", "LICENSE.shared")
+SHARED = ("xPWR.sh", "xSoft.sh")
 FILES = {**{name: "usr/local/lib/x873/" + name for name in SHARED},
          "x873-power.sh": "usr/local/lib/x873/x873-power.sh",
          "x873off": "usr/local/bin/x873off",
@@ -47,6 +47,9 @@ def deploy(root, operation, ctl):
         if "bookworm/xPWR.sh" in hashes:
             for name in ("bookworm/xPWR.sh", "bookworm/xSoft.sh"):
                 previous[name] = manifest.parent / name
+        # Retire the old notice only if tracked and unchanged. by codex on 2026.12.22
+        if "LICENSE.shared" in hashes:
+            previous["LICENSE.shared"] = manifest.parent / "LICENSE.shared"
         if set(previous) != set(hashes):
             raise RuntimeError("Unknown installation manifest")
     targets = set(paths.values()) | set(previous.values())

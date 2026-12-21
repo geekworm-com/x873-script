@@ -114,7 +114,7 @@ The launcher passes chip 0 and offsets 4 and 17 to the monitor, and chip 0
 and offset 23 to the button script. Use the service and x873off to retain
 the board checks, GPIO ownership and error handling. Copies are installed
 under /usr/local/lib/x873. Other projects' scripts are left alone.
-See [shared script licensing](LICENSE.shared).
+See the [shared script license](#shared-script-license).
 
 The monitor polls every 200 ms when idle and every 20 ms during a pulse.
 The thresholds apply to the detected GPIO4 signal, separate from the time
@@ -129,19 +129,37 @@ An unexpected reboot pulse during that interval stops the monitor with an
 error so systemd can restart it. Check the journal if the board stays on.
 Line levels after release are unspecified. See [open questions](TODO.md).
 
-## Simulation
-
-Run these from the source directory without sudo. The tests use fake GPIO and
-system commands and temporary deployment directories.
-
-```sh
-bash test-power.sh
-python3 -B -m unittest -v
-```
-
 ## References
 
 - [X873 V2.0 hardware and pin diagrams](https://suptronics.com/Raspberrypi/Storage/x873-v2.0_hardware.html)
 - [Original Bookworm implementation](https://github.com/suptronics/x873v2.0/blob/HEAD/x873-bookworm.sh)
 - [Legacy setup instructions](https://suptronics.com/Raspberrypi/Storage/x873-v2.0_software.html)
 - [Trixie gpioset](https://manpages.debian.org/trixie/gpiod/gpioset.1.en.html)
+
+## Shared script license
+
+The following notice applies to `xPWR.sh` and `xSoft.sh`.
+
+```text
+MIT License
+
+Copyright (c) 2023 Geekworm.com
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
