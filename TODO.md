@@ -33,8 +33,6 @@ Exclude the 7-second forced power cut from routine tests.
 
 ## Shared script provenance
 
-The shared scripts come from Geekworm revision 8018ed2. In xSoft.sh,
-SLEEP is 2 seconds instead of 4 for the X873 button pulse (by codex on 2026.12.21).
-In xPWR.sh, a monitored gpioset child holds BOOT until exit and the launcher
-checks for an idle input before arming (by codex on 2026.12.22).
-Keep GPIO offsets in the launcher.
+Adapted from Geekworm revision 8018ed2. The service and command supply the GPIO
+offsets. The monitor supervises BOOT and uses Linux uptime for pulse timing.
+The software button uses a two-second timed pulse (by codex on 2026.12.22).

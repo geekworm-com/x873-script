@@ -1,69 +1,74 @@
-#!/bin/bash  
-
-#  Use gpiod instead of obsolete interface, and suuports ubuntu 23.04 also
-
-# Make sure enough parameters are passed in  
-if [ "$#" -ne 3 ]; then  
-  echo "Usage: $0 <pwm_chip> <shutdown_pin> <boot_pin>"  
-  exit 1  
-fi  
-
-GPIOCHIP=$1    
-SHUTDOWN=$2  
+#!/bin/bash
+# Monitor a board pulse and own BOOT for the service lifetime. by codex on 2026.12.22
+set -eu
+die() { echo "$*" >&2; exit 1; }
+[[ $# == 3 && $1 =~ ^[0-9]+$ && $2 =~ ^[0-9]+$ && $3 =~ ^[0-9]+$ ]] ||
+    die "Usage: $0 <gpio_chip> <shutdown_pin> <boot_pin>"
+GPIOCHIP=$1
+SHUTDOWN=$2
 BOOT=$3
+run=${RUNTIME_DIRECTORY:-}
 
-# Checks if the passed parameter is an integer
-re='^[0-9\.]+$'
-if ! [[ $GPIOCHIP =~ $re ]] ; then
-   echo "error: pwm_chip is not a number" >&2; exit 1
-fi
-
-if ! [[ $SHUTDOWN =~ $re ]] ; then
-   echo "error: shutdown_pin is not a number" >&2; exit 1
-fi
-
-if ! [[ $BOOT =~ $re ]] ; then
-   echo "error: button_pin is not a number" >&2; exit 1
-fi
-
-REBOOTPULSEMINIMUM=200  
-REBOOTPULSEMAXIMUM=600  
-  
-# libgpiod 1.x releases BOOT when gpioset exits. Keep it high while monitoring.
-# Alternative: daemonize with -b (by codex on 2026.12.22).
+# Use & so $! identifies the child we can supervise, stop and reap.
+# libgpiod 1.x releases the line on exit. Avoid detaching with -b:
 # gpioset -m signal -b "$GPIOCHIP" "$BOOT=1"
-# Use & instead so $! identifies the child we can check, stop and reap.
 gpioset -m signal "$GPIOCHIP" "$BOOT=1" &
 owner=$!
-release_boot() {
+cleanup() {
+    if [[ -n $run ]]; then rm -f "$run/ready"; fi
     kill "$owner" 2>/dev/null || true
     wait "$owner" 2>/dev/null || true
 }
-trap release_boot EXIT
+trap cleanup EXIT
 trap 'exit 0' TERM INT
-sleep 0.1
-kill -0 "$owner" || exit 1
-if declare -F on_boot_ready >/dev/null; then on_boot_ready; fi
 
-while [ 1 ]; do  
-  shutdownSignal=$(gpioget $GPIOCHIP $SHUTDOWN)  
-  if [ $shutdownSignal -eq 0 ]; then  
-    sleep 0.2  
-  else  
-    pulseStart=$(date +%s%N | cut -b1-13)  
-    while [ $shutdownSignal -eq 1 ]; do  
-      sleep 0.02  
-      if [ $(($(date +%s%N | cut -b1-13)-$pulseStart)) -gt $REBOOTPULSEMAXIMUM ]; then  
-        echo "Your device is shutting down on pin $SHUTDOWN, halting Rpi ..."  
-        sudo poweroff  
-        exit  
-      fi  
-      shutdownSignal=$(gpioget $GPIOCHIP $SHUTDOWN)  
-    done  
-    if [ $(($(date +%s%N | cut -b1-13)-$pulseStart)) -gt $REBOOTPULSEMINIMUM ]; then  
-      echo "Your device is rebooting on pin $SHUTDOWN, recycling Rpi ..."  
-      sudo reboot  
-      exit  
-    fi  
-  fi  
+read_pin() {
+    level=$(gpioget "$GPIOCHIP" "$SHUTDOWN") || die "Cannot read GPIO$SHUTDOWN"
+    [[ $level == 0 || $level == 1 ]] || die "Invalid GPIO$SHUTDOWN value"
+    kill -0 "$owner" 2>/dev/null || die "Lost BOOT GPIO$BOOT"
+}
+
+# Ignore a pulse already in progress at startup.
+while true; do
+    sleep 0.1
+    read_pin
+    [[ $level == 0 ]] && break
+done
+echo "Monitoring GPIO$SHUTDOWN"
+if [[ -n $run ]]; then : > "$run/ready"; fi
+
+# Linux uptime is in seconds with two decimals. Avoid wall-clock adjustments.
+clock_ms() {
+    read -r up _ < /proc/uptime
+    now=$((10#${up/./} * 10))
+}
+
+while true; do
+    read_pin
+    if [[ $level == 0 ]]; then sleep 0.2; continue; fi
+    clock_ms
+    start=$now
+    while [[ $level == 1 ]]; do
+        sleep 0.02
+        read_pin
+        clock_ms
+        elapsed=$((now - start))
+        if (( elapsed > 600 )); then break; fi
+    done
+    (( elapsed > 200 )) || continue
+
+    if [[ -n $run ]]; then rm -f "$run/ready"; fi
+    action=poweroff
+    if (( elapsed <= 600 )); then
+        if [[ -n $run && -f $run/request ]]; then
+            read -r until_ms < "$run/request"
+            (( now >= until_ms )) || die "Reboot blocked during shutdown"
+        fi
+        action=reboot
+    fi
+    echo "GPIO$SHUTDOWN: requesting $action"
+    systemctl --no-block "$action"
+    # Hold BOOT until systemd stops us, even if shutdown takes time.
+    wait "$owner" || true
+    die "BOOT holder stopped before shutdown"
 done

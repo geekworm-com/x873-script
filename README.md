@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-**v0.2.3 test build for Raspberry Pi 4 Model B.** Hardware verification is
+**v0.2.4 test build for Raspberry Pi 4 Model B.** Hardware verification is
 pending. Use a disposable microSD image without valuable data. Confirm the
 shield revision yourself before installing. Software cannot identify the shield.
 
@@ -64,7 +64,7 @@ installing a newer build, remove the current installation first.
 sudo bash uninstall.sh
 ```
 
-The uninstaller checks the five files before stopping the service. It refuses
+The uninstaller checks the four files before stopping the service. It refuses
 to remove files that differ from this checkout. If startup fails, check the
 logs below and run the uninstaller before retrying.
 
@@ -94,18 +94,17 @@ consumer with `gpioinfo gpiochip0`.
 This branch includes [xPWR.sh](xPWR.sh) for monitoring and
 [xSoft.sh](xSoft.sh) for software shutdown on Bookworm.
 
-The launcher passes chip 0 and offsets 4 and 17 to the monitor, and chip 0
-and offset 23 to the button script. Use the service and x873off to retain
-the board checks, GPIO ownership and error handling. Copies are installed
-under /usr/local/lib/x873. Other projects' scripts are left alone.
+The installer checks the Pi model, GPIO chip and libgpiod version.
+`x873.service` runs `xPWR.sh 0 4 17` directly. The `x873off` command runs
+`xSoft.sh 0 23`. Both scripts are installed under `/usr/local/lib/x873`.
 See the [shared script license](#shared-script-license).
 
 The monitor polls every 200 ms when idle and every 20 ms during a pulse.
 The thresholds apply to the detected GPIO4 signal, separate from the time
 your finger holds the button. Up to 200 ms is ignored. Over 200 through
 600 ms requests reboot on release. Over 600 ms requests shutdown. Polling
-latency, scheduling and system clock changes can affect these measurements.
-The launcher waits for an idle input before arming and rejects invalid reads.
+latency, scheduling and the 10 ms resolution of Linux uptime affect timing.
+The monitor waits for an idle input before arming and rejects invalid reads.
 
 The software button uses timed GPIO requests. The monitor can request poweroff during the pulse.
 For 10 seconds after a software request, duplicate requests are rejected.
