@@ -48,6 +48,29 @@ class Deployment(unittest.TestCase):
         self.assertFalse(original.exists())
         self.assertTrue(current.is_file())
 
+    def test_combined_installation(self):
+        # Preserve local edits during migration from v0.2.1. by codex on 2026.12.21
+        import hashlib
+        import json
+        self.deploy("install")
+        base = self.root / "usr/local/lib/x873"
+        manifest = base / "installed.json"
+        hashes = json.loads(manifest.read_text())
+        old = base / "bookworm"
+        old.mkdir()
+        for name in ("xPWR.sh", "xSoft.sh"):
+            (old / name).write_bytes(b"legacy")
+            hashes["bookworm/" + name] = hashlib.sha256(b"legacy").hexdigest()
+        manifest.write_text(json.dumps(hashes))
+        (old / "notes").write_bytes(b"keep")
+        (old / "xSoft.sh").write_bytes(b"edited")
+        with self.assertRaises(RuntimeError):
+            self.deploy("upgrade")
+        (old / "xSoft.sh").write_bytes(b"legacy")
+        self.deploy("upgrade")
+        self.assertEqual(list(old.iterdir()), [old / "notes"])
+        self.assertEqual(set(json.loads(manifest.read_text())), set(manage.FILES))
+
     def test_shared_files(self):
         self.deploy("install")
         for name in manage.SHARED:

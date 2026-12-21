@@ -7,7 +7,8 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
 detect_tools() {
     local tool version major
-    api=
+    # Reject mismatched GPIO tools before claiming lines. by codex on 2026.12.21
+    api=2
     for tool in gpioset gpioget; do
         version=$(gpio_tool "$tool" --version) || return 1
         [[ $version =~ libgpiod\)\ v?([12])\. ]] || {
@@ -15,11 +16,10 @@ detect_tools() {
             return 1
         }
         major=${BASH_REMATCH[1]}
-        [[ -z $api || $api == "$major" ]] || {
-            echo "Mismatched GPIO tools" >&2
+        [[ $api == "$major" ]] || {
+            echo "main targets Trixie with libgpiod 2.x. For Bookworm, use the bookworm branch." >&2
             return 1
         }
-        api=$major
     done
 }
 
@@ -44,23 +44,9 @@ gpio_tool() { command "$@"; }
 
 read_signal() {
     local sample
-    if [[ $api == 1 ]]; then
-        sample=$(gpio_tool gpioget 0 4) || return 1
-    else
-        sample=$(gpio_tool gpioget --numeric -c 0 4) || return 1
-    fi
+    sample=$(gpio_tool gpioget --numeric -c 0 4) || return 1
     [[ $sample == 0 || $sample == 1 ]] || return 1
     printf '%s\n' "$sample"
-}
-
-# Bookworm's gpioset exits by default. Retain ownership during xSoft's sleep.
-release_button() {
-    if [[ -n ${button_pid:-} ]]; then
-        local pid=$button_pid
-        button_pid=
-        wait "$pid" || return 1
-        gpio_tool gpioset -m time -u 20000 0 23=0
-    fi
 }
 
 request_off() {
@@ -78,26 +64,11 @@ request_off() {
     fi
     echo "$now" > "$runtime/pending"
     mv "$runtime/pending" "$runtime/request"
-    if [[ $api == 1 ]]; then
-        trap release_button EXIT
-        trap 'exit 1' HUP INT TERM
-        gpioset() {
-            case "$*" in
-                '0 23=1')
-                    start_holder -m time -s "$SLEEP" 0 23=1 &
-                    button_pid=$! ;;
-                '0 23=0') release_button ;;
-                *) return 1 ;;
-            esac
-        }
-        source "$here/bookworm/xSoft.sh" 0 23
-    else
-        gpioset() {
-            [[ $* == '-c 0 -t 2s,0 23=1' ]] || return 1
-            gpio_tool gpioset "$@"
-        }
-        source "$here/xSoft.sh" 0 23
-    fi
+    gpioset() {
+        [[ $* == '-c 0 -t 2s,0 23=1' ]] || return 1
+        gpio_tool gpioset "$@"
+    }
+    source "$here/xSoft.sh" 0 23
 }
 
 cleanup() {
@@ -111,11 +82,7 @@ cleanup() {
 start_holder() { exec gpioset "$@"; }
 
 hold_boot() {
-    if [[ $api == 1 ]]; then
-        start_holder -m signal 0 17=1 &
-    else
-        start_holder -c 0 17=1 &
-    fi
+    start_holder -c 0 17=1 &
     owner=$!
     sleep 0.1
     kill -0 "$owner"
@@ -127,7 +94,7 @@ monitor() {
 
     # Keep the BOOT holder in the service and wait for an idle input.
     gpioset() {
-        [[ $api:$* == '1:0 17=1' || $api:$* == '2:-z -c 0 17=1' ]] || return 1
+        [[ $* == '-z -c 0 17=1' ]] || return 1
         hold_boot
         local level
         while true; do
@@ -136,11 +103,11 @@ monitor() {
             [[ $level == 0 ]] && break
             sleep 0.1
         done
-        echo "X873 v0.2.1 monitoring GPIO4 with libgpiod $api.x"
+        echo "X873 v0.2.2 monitoring GPIO4 with libgpiod $api.x"
         : > "$runtime/ready"
     }
     gpioget() {
-        [[ $api:$* == '1:0 4' || $api:$* == '2:--numeric -c 0 4' ]] || return 1
+        [[ $* == '--numeric -c 0 4' ]] || return 1
         kill -0 "$owner" || return 1
         read_signal || { echo "Invalid GPIO4 read" >&2; return 1; }
     }
@@ -164,12 +131,8 @@ monitor() {
         wait "$owner" || true
         return 1
     }
-    if [[ $api == 1 ]]; then
-        source "$here/bookworm/xPWR.sh" 0 4 17
-    else
-        source "$here/xPWR.sh"
-        main 0 4 17
-    fi
+    source "$here/xPWR.sh"
+    main 0 4 17
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

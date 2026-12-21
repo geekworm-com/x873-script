@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run both pairs of shared scripts against fake tools only. by codex on 2026.12.21
+# Run the branch-specific shared scripts against fake tools only. by codex on 2026.12.21
 set -eu
 cd -- "$(dirname -- "$0")"
 source ./x873-power.sh
@@ -50,37 +50,29 @@ run_case() {
     [[ ! -e $runtime/ready ]]
 }
 
-for fake_version in 1 2; do
-    detect_tools
-    [[ $api == "$fake_version" ]]
-    rm -f "$runtime/request"
-    run_case reboot $'1\n0\n1\n0' $'1000\n1300\n1300'
-    if [[ $api == 1 ]]; then
-        [[ $(cat "$runtime/boot") == '-m signal 0 17=1' ]]
-        grep -qx 'gpioget 0 4' "$runtime/log"
-    else
-        [[ $(cat "$runtime/boot") == '-c 0 17=1' ]]
-        grep -qx 'gpioget --numeric -c 0 4' "$runtime/log"
-    fi
-    run_case reboot $'0\n1\n0' $'1000\n1600\n1600'
-    run_case fail $'0\n1\n0\nbad' $'1000\n1200\n1200'
-    run_case fail $'0\n1\nbad' $'1000\n1300\n1300'
-    run_case fail $'0\n1' $'1000\n1300\n1300'
-    : > "$runtime/log"
-    : > "$runtime/ready"
-    echo 0 > "$runtime/levels"
-    ( request_off ) 8< "$runtime/levels"
-    if [[ $api == 1 ]]; then
-        [[ $(cat "$runtime/boot") == '-m time -s 2 0 23=1' ]]
-        [[ $(cat "$runtime/log") == $'gpioget 0 4\ngpioset -m time -u 20000 0 23=0' ]]
-    else
-        [[ $(cat "$runtime/log") == $'gpioget --numeric -c 0 4\ngpioset -c 0 -t 2s,0 23=1' ]]
-    fi
-    if ( request_off ) 8< "$runtime/levels"; then exit 1; fi
-    run_case fail $'0\n1\n0' $'1000\n1300\n1300'
-    run_case poweroff $'0\n1' $'1000\n1601'
-    echo "PASS shared power scripts, libgpiod $api.x"
-done
+fake_version=2
+detect_tools
+[[ $api == "$fake_version" ]]
+rm -f "$runtime/request"
+run_case reboot $'1\n0\n1\n0' $'1000\n1300\n1300'
+[[ $(cat "$runtime/boot") == '-c 0 17=1' ]]
+grep -qx 'gpioget --numeric -c 0 4' "$runtime/log"
+run_case reboot $'0\n1\n0' $'1000\n1600\n1600'
+run_case fail $'0\n1\n0\nbad' $'1000\n1200\n1200'
+run_case fail $'0\n1\nbad' $'1000\n1300\n1300'
+run_case fail $'0\n1' $'1000\n1300\n1300'
+: > "$runtime/log"
+: > "$runtime/ready"
+echo 0 > "$runtime/levels"
+( request_off ) 8< "$runtime/levels"
+[[ $(cat "$runtime/log") == $'gpioget --numeric -c 0 4\ngpioset -c 0 -t 2s,0 23=1' ]]
+if ( request_off ) 8< "$runtime/levels"; then exit 1; fi
+run_case fail $'0\n1\n0' $'1000\n1300\n1300'
+run_case poweroff $'0\n1' $'1000\n1601'
+echo "PASS shared power scripts, libgpiod $api.x"
+# Verify the other branch is rejected before GPIO use. by codex on 2026.12.21
+fake_version=1
+if detect_tools; then exit 1; fi
 fake_version=3
 if detect_tools; then exit 1; fi
 echo "PASS unsupported tool rejection"

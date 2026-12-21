@@ -1,13 +1,16 @@
 # Geekworm X873 V2.0 power management
 
-**v0.2.1 test build for Raspberry Pi 4 Model B.** Hardware verification is
+**v0.2.2 test build for Raspberry Pi 4 Model B.** Hardware verification is
 pending. Use a disposable microSD image without valuable data. Confirm the
 shield revision yourself before installing. Software cannot identify the shield.
 
-## Install
+## Install on Raspberry Pi OS Trixie
 
-Use the same branch for Raspberry Pi OS Bookworm and Trixie. The installer
-detects the installed libgpiod command-line tools. No PWM overlay, fan service
+The `main` branch requires **libgpiod 2.x**. For Raspberry Pi OS Bookworm,
+use the [`bookworm` branch](https://github.com/geekworm-com/x873-script/tree/bookworm).
+Check your OS with `cat /etc/os-release` if unsure.
+
+No PWM overlay, fan service
 or Python GPIO binding is needed. Python 3 is used for deployment and rollback.
 
 Check the pogo pins and make sure GPIO4, GPIO17 and GPIO23 are free. Disable
@@ -56,11 +59,14 @@ may leave the shield powered. See the [functional checklist](HARDWARE-TEST.md).
 ## Upgrade or uninstall
 
 Keep your previous copy. Stop the service on a test system before upgrading.
-The installer recognizes v0.1.0 and v0.2.0 manifests and checks managed file contents
+The installer recognizes manifests from v0.1.0, v0.2.0 and v0.2.1 and checks managed file contents
 before upgrading. For a Git checkout:
 
 ```sh
+git fetch origin
+git switch main
 git pull --ff-only
+sudo bash x873-power.sh check
 sudo systemctl stop x873.service
 sudo bash install.sh
 ```
@@ -73,7 +79,7 @@ sudo bash uninstall.sh
 
 Uninstall stops and disables the service and removes the tracked files.
 Packages, logs and directories remain. To go back to v0.1.0, uninstall
-v0.2.1 first, then follow the instructions in the retained version.
+v0.2.2 first, then follow the instructions in the retained version.
 File deployment errors trigger an attempt to restore the previous files.
 A service startup failure requires checking the logs and retrying or rolling
 back manually. Check boot enablement after any failure.
@@ -91,7 +97,7 @@ Check for the monitoring message, GPIO errors and the requested action.
 For previous boot logs, use `sudo journalctl -u x873.service -b -1` if retained.
 If the controller reports busy, missing feedback or unexpected power loss,
 inspect the logs and contacts before retrying. Check for a competing GPIO
-consumer with `gpioinfo gpiochip0` on v1 or `gpioinfo -c 0` on v2.
+consumer with `gpioinfo -c 0`.
 
 ## How it works
 
@@ -101,12 +107,8 @@ consumer with `gpioinfo gpiochip0` on v1 or `gpioinfo -c 0` on v2.
 | 17 | 11 | BOOT held high by a supervised gpioset process |
 | 23 | 16 | Software button driven high for about two seconds, then low |
 
-The X873 launcher selects the shared scripts by the installed GPIO tools.
-
-| Tools | Monitor | Software button |
-| --- | --- | --- |
-| 1.x (Bookworm) | [bookworm/xPWR.sh](bookworm/xPWR.sh) | [bookworm/xSoft.sh](bookworm/xSoft.sh) |
-| 2.x (Trixie) | [xPWR.sh](xPWR.sh) | [xSoft.sh](xSoft.sh) |
+This branch includes [xPWR.sh](xPWR.sh) for monitoring and
+[xSoft.sh](xSoft.sh) for software shutdown on Trixie.
 
 The launcher passes chip 0 and offsets 4 and 17 to the monitor, and chip 0
 and offset 23 to the button script. Use the service and x873off to retain
@@ -121,8 +123,7 @@ your finger holds the button. Up to 200 ms is ignored. Over 200 through
 latency, scheduling and system clock changes can affect these measurements.
 The launcher waits for an idle input before arming and rejects invalid reads.
 
-The independent software button command uses timed requests on libgpiod 1.x
-and a timed toggle on 2.x. The monitor can request poweroff during the pulse.
+The software button uses a timed GPIO toggle. The monitor can request poweroff during the pulse.
 For 10 seconds after a software request, duplicate requests are rejected.
 An unexpected reboot pulse during that interval stops the monitor with an
 error so systemd can restart it. Check the journal if the board stays on.
@@ -143,5 +144,4 @@ python3 -B -m unittest -v
 - [X873 V2.0 hardware and pin diagrams](https://suptronics.com/Raspberrypi/Storage/x873-v2.0_hardware.html)
 - [Original Bookworm implementation](https://github.com/suptronics/x873v2.0/blob/HEAD/x873-bookworm.sh)
 - [Legacy setup instructions](https://suptronics.com/Raspberrypi/Storage/x873-v2.0_software.html)
-- [Bookworm gpioset](https://manpages.debian.org/bookworm/gpiod/gpioset.1.en.html)
 - [Trixie gpioset](https://manpages.debian.org/trixie/gpiod/gpioset.1.en.html)

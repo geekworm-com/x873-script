@@ -11,7 +11,7 @@ import tempfile
 SOURCE = Path(__file__).resolve().parent
 UNIT = "x873.service"
 # Install byte-identical shared scripts privately. by codex on 2026.12.21
-SHARED = ("xPWR.sh", "xSoft.sh", "bookworm/xPWR.sh", "bookworm/xSoft.sh", "LICENSE.shared")
+SHARED = ("xPWR.sh", "xSoft.sh", "LICENSE.shared")
 FILES = {**{name: "usr/local/lib/x873/" + name for name in SHARED},
          "x873-power.sh": "usr/local/lib/x873/x873-power.sh",
          "x873off": "usr/local/bin/x873off",
@@ -43,13 +43,17 @@ def deploy(root, operation, ctl):
         if "x873.py" in hashes:
             previous.pop("x873-power.sh")
             previous["x873.py"] = legacy
+        # Migrate only the two manifest-owned v0.2.1 copies. by codex on 2026.12.21
+        if "bookworm/xPWR.sh" in hashes:
+            for name in ("bookworm/xPWR.sh", "bookworm/xSoft.sh"):
+                previous[name] = manifest.parent / name
         if set(previous) != set(hashes):
             raise RuntimeError("Unknown installation manifest")
     targets = set(paths.values()) | set(previous.values())
     for path in targets:
         if path not in previous.values() and path.exists():
             raise RuntimeError(f"Unmanaged file: {path}")
-    if any(p.is_symlink() for p in [*targets, manifest]):
+    if any(p.is_symlink() or p.parent.is_symlink() for p in [*targets, manifest]):
         raise RuntimeError("Refusing symlink destination")
     if operation == "install":
         if manifest.exists() or any(p.exists() for p in paths.values()):
@@ -68,8 +72,8 @@ def deploy(root, operation, ctl):
     before = {p: p.read_bytes() if p.exists() else None for p in [*targets, manifest]}
     data = {} if remove else {p: (SOURCE / n).read_bytes() for n, p in paths.items()}
     if not remove:
-        if legacy in targets:
-            data[legacy] = None
+        for obsolete in targets.difference(paths.values()):
+            data[obsolete] = None
         data[manifest] = json.dumps({n: hashlib.sha256(data[p]).hexdigest()
                                      for n, p in paths.items()}).encode()
 
