@@ -1,0 +1,88 @@
+# Geekworm X873 V2.0 电源管理
+
+[English](README.md) · 简体中文
+
+**v0.2.3 测试版，适用于 Raspberry Pi 4 Model B 和 X873 V2.0。** 尚未完成实机验证。请使用没有重要数据的测试用 microSD 卡。软件无法识别扩展板版本，安装前请核对板上的版本标记。
+
+## 在 Raspberry Pi OS Bookworm 上安装
+
+当前分支 `bookworm` 需要 **libgpiod 1.x**。如果你使用 Trixie，请切换到 [`main` 分支的中文说明](https://github.com/geekworm-com/x873-script/blob/main/README.zh-CN.md)。可运行 `cat /etc/os-release` 查看系统版本。
+
+请使用干净的测试系统，确认弹簧针接触良好，GPIO4、GPIO17 和 GPIO23 没有被占用。如果 GPIO4 已用于 1-Wire，请先解除冲突。X873 不需要 PWM 配置或风扇服务。
+
+先保存工作。安装脚本会启动电源管理服务，检测到空闲信号后设置开机自启。
+
+```sh
+sudo apt update
+sudo apt install -y git
+git clone -b bookworm https://github.com/geekworm-com/x873-script.git
+cd x873-script
+sudo bash install.sh
+sudo systemctl status x873.service --no-pager
+```
+
+访问私有仓库需要 GitHub 权限。已有本地副本时，可直接进入对应分支的项目目录运行安装命令。安装脚本会按需安装 `gpiod` 和 `util-linux`，不会修改 `rc.local`、`config.txt` 或 Shell 配置文件。
+
+## 电源按键和软件关机
+
+| 操作 | 预期结果 |
+| --- | --- |
+| 关机后单击 | 开机 |
+| 按住 1 秒后松开 | 重启 |
+| 按住 3 秒后松开 | 请求系统安全关机 |
+| 按住 7 秒 | 硬件强制断电，可能丢失数据 |
+| 断开电源后装上自动开机跳线 | 恢复供电时自动开机 |
+
+通过软件关机前请保存工作，然后执行以下命令。
+
+```sh
+sudo x873off
+```
+
+命令执行成功只表示发出了按键脉冲。请观察电源指示灯，并确认下次可以正常开机。普通系统关机命令可能让扩展板继续供电。详见[实物测试清单](TODO.md#board-checks)。
+
+## 卸载
+
+请在安装时使用的同一份代码目录中执行。切换分支或安装新版前，请先卸载当前版本。
+
+```sh
+sudo bash uninstall.sh
+```
+
+卸载脚本在停止服务前会核对安装文件，遇到与本地副本不同的文件时停止操作。如果启动失败，请先查看日志，再卸载并重试。
+
+## 故障排查
+
+```sh
+gpiodetect
+gpioset --version
+sudo journalctl -u x873.service -b -n 60 --no-pager
+sudo systemctl is-enabled x873.service
+```
+
+检查监听状态、GPIO 读取错误和电源操作记录。如果系统保留了上次启动的日志，可执行 `sudo journalctl -u x873.service -b -1` 查看。遇到设备忙、没有关机响应或意外断电时，先检查日志和弹簧针接触情况，再用 `gpioinfo gpiochip0` 查看 GPIO 占用。
+
+## 工作原理
+
+| BCM 编号 | 排针序号 | 用途 |
+| --- | --- | --- |
+| GPIO4 | 7 | 接收控制板发出的高电平信号 |
+| GPIO17 | 11 | 服务运行期间维持 BOOT 高电平 |
+| GPIO23 | 16 | 模拟按键，拉高约 2 秒后置低 |
+
+[xPWR.sh](xPWR.sh) 监听按键信号，[xSoft.sh](xSoft.sh) 发送软件关机脉冲。两者安装在 `/usr/local/lib/x873`，不会覆盖其他项目的同名脚本。请使用 `x873.service` 和 `sudo x873off` 操作。
+
+物理按键时长与 GPIO4 信号脉宽是两个不同的量。空闲时每隔约 200 毫秒采样一次，检测到高电平后每隔约 20 毫秒采样一次。测得的高电平不超过 200 毫秒时忽略，超过 200 毫秒且不超过 600 毫秒时在信号结束后请求重启，超过 600 毫秒时请求关机。轮询延迟、系统调度和时钟变化会影响临界值附近的判断。
+
+启动时先等待 GPIO4 回到低电平。软件关机请求发出后，10 秒内拒绝重复请求。此时若收到异常重启脉冲，监听程序会退出并由 systemd 重启。GPIO 释放后的电平尚未实测，详见[可选硬件排查项](TODO.md#optional-diagnostics)。
+
+## 参考资料
+
+- [X873 V2.0 硬件和引脚图](https://suptronics.com/Raspberrypi/Storage/x873-v2.0_hardware.html)
+- [Bookworm 原始脚本](https://github.com/suptronics/x873v2.0/blob/HEAD/x873-bookworm.sh)
+- [早期安装说明](https://suptronics.com/Raspberrypi/Storage/x873-v2.0_software.html)
+- [Bookworm 的 gpioset 手册](https://manpages.debian.org/bookworm/gpiod/gpioset.1.en.html)
+
+## 许可声明
+
+`xPWR.sh` 和 `xSoft.sh` 的 MIT 许可声明见[英文 README](README.md#shared-script-license)。

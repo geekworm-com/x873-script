@@ -1,5 +1,7 @@
 # Geekworm X873 V2.0 power management
 
+English · [简体中文](README.zh-CN.md)
+
 **v0.2.3 test build for Raspberry Pi 4 Model B.** Hardware verification is
 pending. Use a disposable microSD image without valuable data. Confirm the
 shield revision yourself before installing. Software cannot identify the shield.
