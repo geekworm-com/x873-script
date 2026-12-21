@@ -49,6 +49,8 @@ For a software shutdown, save your work and run:
 sudo x873off
 ```
 
+The installer puts `x873off` in `/usr/local/bin`. With the service running, you can use the command from any directory without an alias. If sudo cannot find it, use `sudo /usr/local/bin/x873off`.
+
 The command sends a button pulse. A successful command alone does not confirm
 power removal. Check the board LED and the next startup. A normal OS shutdown
 may leave the shield powered. See the [functional checklist](TODO.md#board-checks).

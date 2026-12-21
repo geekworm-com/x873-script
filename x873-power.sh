@@ -57,14 +57,9 @@ if [[ ${1:-} == off ]]; then
 fi
 [[ ${1:-} == monitor ]] || die "Expected check, monitor or off"
 
-# Keep BOOT asserted until systemd stops this process. Arm only after an idle sample.
-gpioset() {
-    [[ $* == "0 17=1" ]] || die "Unexpected BOOT pin"
-    command gpioset -m signal "$@" &
-    owner=$!
-    trap 'rm -f "$run/ready"; kill "$owner" 2>/dev/null || true' EXIT
-    trap 'exit 0' TERM INT
-    sleep 0.1
+# xPWR.sh owns BOOT. Arm only after an idle sample. by codex on 2026.12.22
+on_boot_ready() {
+    trap 'rm -f "$run/ready"; release_boot' EXIT
     while true; do
         level=$(gpioget 0 4)
         [[ $level == 0 ]] && break

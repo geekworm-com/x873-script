@@ -29,9 +29,22 @@ fi
 REBOOTPULSEMINIMUM=200  
 REBOOTPULSEMAXIMUM=600  
   
-# Initialize the BOOT pin to 1
-gpioset $GPIOCHIP $BOOT=1  
-  
+# libgpiod 1.x releases BOOT when gpioset exits. Keep it high while monitoring.
+# Alternative: daemonize with -b (by codex on 2026.12.22).
+# gpioset -m signal -b "$GPIOCHIP" "$BOOT=1"
+# Use & instead so $! identifies the child we can check, stop and reap.
+gpioset -m signal "$GPIOCHIP" "$BOOT=1" &
+owner=$!
+release_boot() {
+    kill "$owner" 2>/dev/null || true
+    wait "$owner" 2>/dev/null || true
+}
+trap release_boot EXIT
+trap 'exit 0' TERM INT
+sleep 0.1
+kill -0 "$owner" || exit 1
+if declare -F on_boot_ready >/dev/null; then on_boot_ready; fi
+
 while [ 1 ]; do  
   shutdownSignal=$(gpioget $GPIOCHIP $SHUTDOWN)  
   if [ $shutdownSignal -eq 0 ]; then  

@@ -33,7 +33,8 @@ Exclude the 7-second forced power cut from routine tests.
 
 ## Shared script provenance
 
-The shared scripts come from Geekworm revision 8018ed2. The only local
-edit is changing SLEEP from 4 to 2 seconds in xSoft.sh to match the X873
-button pulse (by codex on 2026.12.21).
+The shared scripts come from Geekworm revision 8018ed2. In xSoft.sh,
+SLEEP is 2 seconds instead of 4 for the X873 button pulse (by codex on 2026.12.21).
+In xPWR.sh, a monitored gpioset child holds BOOT until exit and the launcher
+checks for an idle input before arming (by codex on 2026.12.22).
 Keep GPIO offsets in the launcher.
