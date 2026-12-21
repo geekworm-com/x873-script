@@ -28,7 +28,7 @@ sudo bash install.sh
 sudo systemctl status x873.service --no-pager
 ```
 
-A private repository requires GitHub access. If you already have a copy,
+If you already have a copy,
 run the installation command from its directory. The installer can install
 missing gpiod and util-linux packages. It leaves rc.local, config.txt
 and shell profiles untouched.

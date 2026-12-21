@@ -21,7 +21,7 @@ sudo bash install.sh
 sudo systemctl status x873.service --no-pager
 ```
 
-访问私有仓库需要 GitHub 权限。已有本地副本时，可直接进入对应分支的项目目录运行安装命令。安装脚本会按需安装 `gpiod` 和 `util-linux`，不会修改 `rc.local`、`config.txt` 或 Shell 配置文件。
+已有本地副本时，可直接进入对应分支的项目目录运行安装命令。安装脚本会按需安装 `gpiod` 和 `util-linux`，不会修改 `rc.local`、`config.txt` 或 Shell 配置文件。
 
 ## 电源按键和软件关机
 
