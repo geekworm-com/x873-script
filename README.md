@@ -54,13 +54,14 @@ sudo x873off
 
 The command sends a button pulse. A successful command alone does not confirm
 power removal. Check the board LED and the next startup. A normal OS shutdown
-may leave the shield powered. See the [functional checklist](HARDWARE-TEST.md).
+may leave the shield powered. See the [functional checklist](TODO.md#board-checks).
 
 ## Upgrade or uninstall
 
 Keep your previous copy. Stop the service on a test system before upgrading.
-The installer recognizes manifests from v0.1.0, v0.2.0, v0.2.1 and v0.2.2 and checks managed file contents
-before upgrading. For a Git checkout:
+The installer checks previously installed files for local changes before upgrading.
+Keep `install.sh` and `uninstall.sh` together for shared checks and rollback.
+Run these commands in your Git checkout.
 
 ```sh
 git fetch origin
@@ -127,7 +128,7 @@ The software button uses timed GPIO requests. The monitor can request poweroff d
 For 10 seconds after a software request, duplicate requests are rejected.
 An unexpected reboot pulse during that interval stops the monitor with an
 error so systemd can restart it. Check the journal if the board stays on.
-Line levels after release are unspecified. See [open questions](TODO.md).
+Line levels after release are unspecified. See [optional diagnostics](TODO.md#optional-diagnostics).
 
 ## References
 
