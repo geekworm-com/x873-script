@@ -1,10 +1,25 @@
-# X873 V2.0 engineering follow-up
+# X873 V2.0 test checklist
 
-Open questions for future investigation. Neither requires measurements from
-the user during routine functional testing. Baseline: [SupTronics Bookworm
-script](https://github.com/suptronics/x873v2.0/blob/HEAD/x873-bookworm.sh).
+## Board checks
 
-- [ ] **BCM17 lifetime during shutdown.** The reference exports BOOT via sysfs,
+All checks are pending on Trixie with libgpiod 2.x. Use a disposable microSD image.
+Record the OS version, board revision and jumper position. Follow the
+[installation and button instructions](README.md). No instruments are needed.
+
+- [ ] Confirm the service is enabled at boot and idle for 10 minutes without a restart.
+- [ ] Start with a single press. Hold for 1 second and verify one reboot and a fast LED blink.
+- [ ] Hold for 3 seconds. Check for slow blinking and power-off, then a single-press restart.
+- [ ] Repeat with `sudo x873off`. Verify power-off at the board even if SSH disconnects.
+- [ ] Disconnect power before changing the auto-on jumper. Test power restoration in both positions.
+- [ ] Verify upgrade, rollback and removal. Check that unrelated files are unchanged.
+
+Stop on unexpected power loss or filesystem warnings. After startup, check
+`sudo journalctl -b -p warning` and save the [service logs](README.md#troubleshooting).
+Exclude the 7-second forced power cut from routine tests.
+
+## Optional diagnostics
+
+- [ ] **BCM17 lifetime during shutdown.** The [reference script](https://github.com/suptronics/x873v2.0/blob/HEAD/x873-bookworm.sh) exports BOOT via sysfs,
   drives it high and never explicitly unexports it. The GPIO17 holder exits
   when systemd stops the service. Does the board keep the Pi powered until the
   filesystems are unmounted? If premature power loss or filesystem recovery
