@@ -1,4 +1,4 @@
-# Supervise the monitor and GPIO17 holder together. by codex on 2026.12.21
+# Supervise the monitor and GPIO17 holder together. by codex on 2026.12.22
 [Unit]
 Description=Geekworm X873 V2.0 power controller
 After=local-fs.target
@@ -7,7 +7,7 @@ StartLimitBurst=3
 
 [Service]
 Type=exec
-ExecStart=/bin/bash /usr/local/lib/x873/x873-power.sh monitor
+ExecStart=/bin/bash /usr/local/lib/x873/xPWR.sh 0 4 17
 RuntimeDirectory=x873
 RuntimeDirectoryMode=0700
 UMask=0077

@@ -1,12 +1,12 @@
 #!/bin/bash
-# Install only the five X873 files on a clean system. by codex on 2026.12.22
+# Install only the four X873 files on a clean system. by codex on 2026.12.22
 set -eu
 cd -- "$(dirname -- "$0")"
 (( EUID == 0 )) || { echo "Run sudo bash install.sh" >&2; exit 1; }
 lib=/usr/local/lib/x873
 unit=/etc/systemd/system/x873.service
 [[ ! -L $lib ]] || exit 1
-for path in "$lib"/{xPWR.sh,xSoft.sh,x873-power.sh} /usr/local/bin/x873off "$unit"; do
+for path in "$lib"/{xPWR.sh,xSoft.sh} /usr/local/bin/x873off "$unit"; do
     [[ ! -e $path && ! -L $path ]] || { echo "Already exists: $path" >&2; exit 1; }
     [[ -f ${path##*/} ]] || { echo "Missing ${path##*/}" >&2; exit 1; }
 done
@@ -15,12 +15,17 @@ grep -aq '^Raspberry Pi 4 Model B' /proc/device-tree/model || { echo "Requires P
 for tool in gpioset gpioget gpiodetect flock; do
     command -v "$tool" >/dev/null || { apt-get install -y gpiod util-linux; break; }
 done
-/bin/bash x873-power.sh check
+# Verify the board and tool syntax before starting the monitor.
+gpiodetect | grep -q '^gpiochip0 .*bcm2711' || { echo "Expected BCM2711 gpiochip0" >&2; exit 1; }
+for tool in gpioset gpioget; do
+    version=$("$tool" --version)
+    [[ $version =~ libgpiod\)\ v?2\. ]] || { echo "Requires libgpiod 2.x" >&2; exit 1; }
+done
 if [[ -f /etc/rc.local ]] && grep -Eiq '^[[:space:]]*([^#[:space:]].*)?x873' /etc/rc.local; then
     echo "Disable the existing X873 startup entry first." >&2
     exit 1
 fi
-install -Dm 0644 -t "$lib" xPWR.sh xSoft.sh x873-power.sh
+install -Dm 0644 -t "$lib" xPWR.sh xSoft.sh
 install -Dm 0755 x873off /usr/local/bin/x873off
 install -m 0644 x873.service "$unit"
 systemctl daemon-reload

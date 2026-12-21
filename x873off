@@ -1,8 +1,20 @@
 #!/bin/bash
-# Send the pulse independently while systemd monitors GPIO4. by codex on 2026.12.21
+# Serialize software button requests while the service monitors feedback. by codex on 2026.12.22
 set -eu
-if (( EUID != 0 )) || ! systemctl is-active --quiet x873.service; then
-    echo "Use sudo x873off with x873.service running" >&2
-    exit 1
+die() { echo "$*" >&2; exit 1; }
+(( EUID == 0 )) && systemctl is-active --quiet x873.service ||
+    die "Use sudo x873off with x873.service running"
+run=/run/x873
+exec 9>"$run/lock"
+flock -n 9 && [[ -f $run/ready && $(gpioget --numeric -c 0 4) == 0 ]] || die "X873 is busy"
+
+# Share a ten-second deadline with the monitor to prevent an unintended reboot.
+read -r up _ < /proc/uptime
+now=$((10#${up/./} * 10))
+if [[ -f $run/request ]]; then
+    read -r until_ms < "$run/request"
+    (( now >= until_ms )) || die "Shutdown already requested"
 fi
-exec /bin/bash /usr/local/lib/x873/x873-power.sh off
+echo "$((now + 10000))" > "$run/pending"
+mv "$run/pending" "$run/request"
+exec /bin/bash /usr/local/lib/x873/xSoft.sh 0 23

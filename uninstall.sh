@@ -6,7 +6,7 @@ cd -- "$(dirname -- "$0")"
 lib=/usr/local/lib/x873
 unit=/etc/systemd/system/x873.service
 [[ ! -L $lib ]] || exit 1
-files=("$lib"/{xPWR.sh,xSoft.sh,x873-power.sh} /usr/local/bin/x873off "$unit")
+files=("$lib"/{xPWR.sh,xSoft.sh} /usr/local/bin/x873off "$unit")
 for path in "${files[@]}"; do
     [[ -e $path || -L $path ]] || continue
     [[ -f $path && ! -L $path ]] && cmp -s "${path##*/}" "$path" ||

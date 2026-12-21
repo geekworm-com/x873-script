@@ -33,5 +33,6 @@ Exclude the 7-second forced power cut from routine tests.
 
 ## Shared script provenance
 
-The shared scripts match Geekworm's Trixie revision 01c6fcc.
-Keep GPIO offsets in the launcher.
+Adapted from Geekworm revision 01c6fcc. The service and command supply the GPIO
+offsets. The monitor supervises BOOT and uses Linux uptime for pulse timing.
+The software button uses a two-second timed pulse (by codex on 2026.12.22).
