@@ -1,127 +1,133 @@
-# Geekworm x873-script v0.1.0
+# Geekworm X873 V2.0 power management
 
-Local engineering preview for **X873 V2.0 + Raspberry Pi 4 Model B**.
-Target: Raspberry Pi OS Bookworm, systemd, distribution Python 3 and
-python3-libgpiod 1.x. No board validation yet. Use a disposable test system.
-Do not install on a workstation, a production NAS, another board revision or Pi 5.
-The software cannot detect the attached shield.
+**v0.2.0 test build for Raspberry Pi 4 Model B.** Hardware verification is
+pending. Use a disposable microSD image without valuable data. Confirm the
+shield revision yourself before installing. Software cannot identify the shield.
 
-## How it works
+## Install
 
-| Physical action | Expected board behavior |
-| --- | --- |
-| Single press when off | Power on |
-| Hold 1 second and release | Reboot with service running |
-| Hold 3 seconds and release | Orderly shutdown with service running |
-| Hold 7 seconds | Hardware power cut, possible data loss |
-| Auto-on jumper fitted | Start when supply returns |
+Use the same branch for Raspberry Pi OS Bookworm and Trixie. The installer
+detects the installed libgpiod command-line tools. No PWM overlay, fan service
+or Python GPIO binding is needed. Python 3 is used for deployment and rollback.
 
-The controller encodes the button action. Linux measures **BCM4 high time**,
-not finger contact time. Up to 200 ms is ignored. Over 200 through 600 ms
-requests reboot on release. Over 600 ms requests poweroff even while high.
-The daemon uses kernel edge timestamps and a 10 ms idle wait. An already-high
-input at startup must fall before arming. No user-space timing is hard real time.
+Check the pogo pins and make sure GPIO4, GPIO17 and GPIO23 are free. Disable
+conflicting overlays such as 1-Wire on GPIO4. If migrating from a legacy
+installation, back up your files, retire the old X873 process and disable its
+startup entry first. Remove any obsolete x873off shell alias. Never use the
+legacy installer as a shutdown command.
 
-| BCM | Header | Role |
-| --- | --- | --- |
-| 4 | 7 | Active-high board signal, both edges |
-| 17 | 11 | BOOT, requested high for the service lifetime |
-| 23 | 16 | Software button, normally low, driven high for approximately 2 s |
-
-The old sysfs values 516/529/535 correspond to base 512 on the reference
-system. This build checks gpiochip0 for a bcm2711 label and uses line offsets.
-One owner holds both outputs. A root-only Unix socket accepts an explicit OFF
-request. The daemon keeps monitoring during the pulse and defers any resulting
-OS action until BCM23 returns low. Repeat requests are blocked for 10 s.
-Without feedback on BCM4 there is no automatic OS action. A successful
-systemctl submission is latched until service stop. On ordinary exit the daemon
-attempts to restore BCM23 low before releasing the lines. It never deliberately
-drives BOOT low. Levels after release or a crash are unspecified. Service stop
-can precede filesystem unmount. Complete the functional checks before
-using valuable storage. See [functional checks](HARDWARE-TEST.md) and [open questions](TODO.md).
-
-## Prepare the test Pi
-
-Back up the image and use SSH or a local console. Confirm pogo contact and board
-revision. Check BCM4 for 1-Wire and all three lines for other consumers.
-Never run two power managers. From this directory on the test Pi:
+On the test Pi, save your work before starting. Installation starts the
+power monitor and enables it at boot after the first valid idle sample.
 
 ```sh
 sudo apt update
-sudo apt install python3-libgpiod gpiod
-gpiodetect
-gpioinfo gpiochip0
-type -a x873off || true
-grep -nEi 'x873|shutdown|button' /etc/rc.local ~/.bashrc
-/usr/bin/python3 -B -m unittest -v
+sudo apt install -y git
+git clone https://github.com/geekworm-com/x873-script.git
+cd x873-script
+sudo bash install.sh
+sudo systemctl status x873.service --no-pager
 ```
 
-Missing legacy files are fine. If migrating, back up the originals. Disable
-only the old X873 launch entry and retire its running process under supervision.
-Review any lines previously commented out by the old installer individually.
-Remove the obsolete x873off alias from your shell startup file and use
-`unalias x873off` if defined. The legacy x873-bookworm.sh is an installer.
-Never use it as a shutdown command. This project edits neither rc.local nor
-shell profiles. Installation refuses active-looking X873 lines in rc.local.
+A private repository requires GitHub access. If you already have a copy,
+run the installation command from its directory. The installer can install
+missing gpiod, python3 and util-linux packages. It leaves rc.local, config.txt
+and shell profiles untouched.
 
-## Install and start
+## Use the power button
 
-Run from a trusted local copy. Installation writes files and reloads systemd.
-Starting the service enables real GPIO and OS power actions.
+| Action | Expected behavior |
+| --- | --- |
+| Press once while off | Start the Pi |
+| Hold for 1 second and release | Reboot |
+| Hold for 3 seconds and release | Request an orderly shutdown |
+| Hold for 7 seconds | Force a power cut, risking data loss |
+| Fit the auto-on jumper with supply disconnected | Start when power returns |
+
+For a software shutdown, save your work and run:
 
 ```sh
-sudo /usr/bin/python3 -B manage.py install
-sudo systemd-analyze verify /etc/systemd/system/x873.service
-sudo systemctl start x873.service
-sudo systemctl status x873.service
-sudo journalctl -u x873.service -b -n 50 --no-pager
+sudo x873off
 ```
 
-Check for the monitoring message and watch for unexpected actions while idle.
-Only after successful checks, use `sudo systemctl enable x873.service` for boot.
-For a deliberate full shutdown test, save all work and run
-`sudo /usr/local/bin/x873off`. Acceptance confirms the request only.
-Ordinary OS halt may leave the shield powered.
+The command sends a button pulse. A successful command alone does not confirm
+power removal. Check the board LED and the next startup. A normal OS shutdown
+may leave the shield powered. See the [functional checklist](HARDWARE-TEST.md).
 
-## Upgrade, rollback and removal
+## Upgrade or uninstall
 
-Keep a known-good copy. Record whether the service was enabled and active.
-Save work before stopping the service on the test Pi.
-For an upgrade run from the new directory:
+Keep your previous copy. Stop the service on a test system before upgrading.
+The installer recognizes the v0.1.0 manifest and checks managed file contents
+before replacing the Python controller. For a Git checkout:
 
 ```sh
+git pull --ff-only
 sudo systemctl stop x873.service
-sudo /usr/bin/python3 -B manage.py upgrade
-sudo systemctl start x873.service
-sudo journalctl -u x873.service -b -n 50 --no-pager
+sudo bash install.sh
 ```
 
-To roll back, repeat with the retained compatible version. For removal:
+To remove a managed installation from this directory:
 
 ```sh
-sudo systemctl stop x873.service
-sudo /usr/bin/python3 -B manage.py uninstall
+sudo bash uninstall.sh
 ```
 
-Removal disables the unit and removes tracked files only. Dependencies,
-directories and journal history remain. The manifest in /usr/local/lib/x873
-protects edited files from replacement. Resolve conflicts manually after backup.
-On a caught deployment error the tool attempts to restore file contents.
-Recheck enablement after a failed uninstall. No operation reboots the Pi.
+Uninstall stops and disables the service and removes the tracked files.
+Packages, logs and directories remain. To go back to v0.1.0, uninstall
+v0.2.0 first, then follow the instructions in the retained version.
+File deployment errors trigger an attempt to restore the previous files.
+A service startup failure requires checking the logs and retrying or rolling
+back manually. Check boot enablement after any failure.
 
 ## Troubleshooting
 
-Use `sudo journalctl -fu x873.service` on a second console. Look for measured
-widths, GPIO23 transitions and the requested action. Check the previous boot
-with `sudo journalctl -u x873.service -b -1` if persistent logs exist.
-For busy lines, missing bindings, unexpected chip labels or repeated failures,
-stop testing and inspect the hardware and OS. After correcting the cause,
-use `sudo systemctl reset-failed x873.service` before starting again.
-If feedback is missing or an action stalls, check the journal before retrying.
+```sh
+gpiodetect
+gpioset --version
+sudo journalctl -u x873.service -b -n 60 --no-pager
+sudo systemctl is-enabled x873.service
+```
+
+Check for the monitoring message, GPIO4 durations and the requested action.
+For previous boot logs, use `sudo journalctl -u x873.service -b -1` if retained.
+If the controller reports busy, missing feedback or unexpected power loss,
+inspect the logs and contacts before retrying. Check for a competing GPIO
+consumer with `gpioinfo gpiochip0` on v1 or `gpioinfo -c 0` on v2.
+
+## How it works
+
+| BCM | Header pin | Function |
+| --- | --- | --- |
+| 4 | 7 | Active-high signal from the board |
+| 17 | 11 | BOOT held high by a supervised gpioset process |
+| 23 | 16 | Software button driven high for about two seconds, then low |
+
+The Bash monitor samples GPIO4 with a 20 ms delay between reads and uses
+Linux uptime to measure the board signal. Button hold times and signal widths
+are different. A high input at startup must fall before arming. A measured
+width up to 200 ms is ignored. Over 200 through 600 ms requests reboot on
+release. Over 600 ms requests shutdown. Sampling and scheduling add uncertainty
+near thresholds. Read errors abort monitoring without requesting a power action.
+
+The independent software button command uses timed requests on libgpiod 1.x
+and a timed toggle on 2.x. The monitor can request poweroff during the pulse.
+For up to 10 seconds after a software request, it ignores reboot pulses and
+rejects duplicate software requests. Missing shutdown feedback is logged.
+Line levels after release are unspecified. See [open questions](TODO.md).
+
+## Simulation
+
+Run these from the source directory without sudo. The tests use fake GPIO and
+system commands and temporary deployment directories.
+
+```sh
+bash test-power.sh
+python3 -B -m unittest -v
+```
 
 ## References
 
 - [X873 V2.0 hardware and pin diagrams](https://suptronics.com/Raspberrypi/Storage/x873-v2.0_hardware.html)
 - [Original Bookworm implementation](https://github.com/suptronics/x873v2.0/blob/HEAD/x873-bookworm.sh)
 - [Legacy setup instructions](https://suptronics.com/Raspberrypi/Storage/x873-v2.0_software.html)
-- [Bookworm GPIO ownership caveat](https://manpages.debian.org/bookworm/gpiod/gpioset.1.en.html)
+- [Bookworm gpioset](https://manpages.debian.org/bookworm/gpiod/gpioset.1.en.html)
+- [Trixie gpioset](https://manpages.debian.org/trixie/gpiod/gpioset.1.en.html)

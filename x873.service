@@ -1,4 +1,4 @@
-# Keep the GPIO owner alive during normal operation. by codex on 2026.12.14
+# Supervise the monitor and GPIO17 holder together. by codex on 2026.12.21
 [Unit]
 Description=Geekworm X873 V2.0 power controller
 After=local-fs.target
@@ -7,7 +7,7 @@ StartLimitBurst=3
 
 [Service]
 Type=exec
-ExecStart=/usr/bin/python3 -I /usr/local/lib/x873/x873.py
+ExecStart=/bin/bash /usr/local/lib/x873/x873-power.sh monitor
 RuntimeDirectory=x873
 RuntimeDirectoryMode=0700
 UMask=0077

@@ -1,13 +1,13 @@
-# X873 V2.0 functional checks — v0.1.0
+# X873 V2.0 functional checks — v0.2.0
 
-All board tests pending. Use a disposable microSD image without valuable data.
+All board tests pending. Repeat on Bookworm and Trixie. Use a disposable microSD image without valuable data.
 Record the OS version, board revision, jumper setting and observed result.
 Use the power LED, a terminal or SSH, and system logs. No instruments required.
 Stop on unexpected power loss or filesystem errors.
 
 - [ ] Follow the README to install and start the service. Check the monitoring
       message and observe 10 minutes without an unexpected reboot or shutdown.
-- [ ] Enable the service at boot. With the board off and supply connected,
+- [ ] Confirm the service is enabled at boot. With the board off and supply connected,
       press once to start. Check the service is active after boot.
 - [ ] Hold for 1 second and release. Look for fast blinking and exactly one
       reboot. Confirm the Pi comes back online and the service starts.
@@ -18,7 +18,7 @@ Stop on unexpected power loss or filesystem errors.
       does not prove power-off.
 - [ ] With supply disconnected, change the auto-on jumper. Check startup on
       supply restoration in both positions.
-- [ ] Check upgrade, rollback and uninstall on the test image. Confirm unrelated
+- [ ] Check a v0.1.0 upgrade, rollback and uninstall on the test image. Confirm unrelated
       rc.local entries and shell profiles are unchanged.
 
 Use `sudo journalctl -u x873.service -b -1` for the previous boot if retained.
