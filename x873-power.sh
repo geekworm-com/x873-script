@@ -103,7 +103,7 @@ monitor() {
             [[ $level == 0 ]] && break
             sleep 0.1
         done
-        echo "X873 v0.2.2 monitoring GPIO4 with libgpiod $api.x"
+        echo "X873 v0.2.3 monitoring GPIO4 with libgpiod $api.x"
         : > "$runtime/ready"
     }
     gpioget() {

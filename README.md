@@ -1,6 +1,6 @@
 # Geekworm X873 V2.0 power management
 
-**v0.2.2 test build for Raspberry Pi 4 Model B.** Hardware verification is
+**v0.2.3 test build for Raspberry Pi 4 Model B.** Hardware verification is
 pending. Use a disposable microSD image without valuable data. Confirm the
 shield revision yourself before installing. Software cannot identify the shield.
 
@@ -10,8 +10,8 @@ The `main` branch requires **libgpiod 2.x**. For Raspberry Pi OS Bookworm,
 use the [`bookworm` branch](https://github.com/geekworm-com/x873-script/tree/bookworm).
 Check your OS with `cat /etc/os-release` if unsure.
 
-No PWM overlay, fan service
-or Python GPIO binding is needed. Python 3 is used for deployment and rollback.
+Installation, upgrades, rollback and removal use Bash and standard Linux tools.
+No PWM overlay or fan service is needed.
 
 Check the pogo pins and make sure GPIO4, GPIO17 and GPIO23 are free. Disable
 conflicting overlays such as 1-Wire on GPIO4. If migrating from a legacy
@@ -33,7 +33,7 @@ sudo systemctl status x873.service --no-pager
 
 A private repository requires GitHub access. If you already have a copy,
 run the installation command from its directory. The installer can install
-missing gpiod, python3 and util-linux packages. It leaves rc.local, config.txt
+missing gpiod and util-linux packages. It leaves rc.local, config.txt
 and shell profiles untouched.
 
 ## Use the power button
@@ -59,7 +59,7 @@ may leave the shield powered. See the [functional checklist](HARDWARE-TEST.md).
 ## Upgrade or uninstall
 
 Keep your previous copy. Stop the service on a test system before upgrading.
-The installer recognizes manifests from v0.1.0, v0.2.0 and v0.2.1 and checks managed file contents
+The installer recognizes manifests from v0.1.0, v0.2.0, v0.2.1 and v0.2.2 and checks managed file contents
 before upgrading. For a Git checkout:
 
 ```sh
@@ -79,10 +79,10 @@ sudo bash uninstall.sh
 
 Uninstall stops and disables the service and removes the tracked files.
 Packages, logs and directories remain. To go back to v0.1.0, uninstall
-v0.2.2 first, then follow the instructions in the retained version.
-File deployment errors trigger an attempt to restore the previous files.
-A service startup failure requires checking the logs and retrying or rolling
-back manually. Check boot enablement after any failure.
+v0.2.3 first, then follow the instructions in the retained version.
+If deployment or startup fails, the installer attempts to restore the previous
+files and boot settings. It leaves the monitor stopped for inspection. Check
+the journal and boot settings before restarting the service manually.
 
 ## Troubleshooting
 
