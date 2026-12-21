@@ -1,4 +1,4 @@
-# X873 V2.0 functional checks — v0.2.2
+# X873 V2.0 functional checks — v0.2.3
 
 All board tests pending. Test Bookworm with libgpiod 1.x. Use a disposable microSD image without valuable data.
 Record the OS version, board revision, jumper setting and observed result.
@@ -18,7 +18,7 @@ Stop on unexpected power loss or filesystem errors.
       does not prove power-off.
 - [ ] With supply disconnected, change the auto-on jumper. Check startup on
       supply restoration in both positions.
-- [ ] Check upgrades from v0.1.0, v0.2.0 and v0.2.1, rollback and uninstall on the test image. Confirm unrelated
+- [ ] Check upgrades from v0.1.0, v0.2.0, v0.2.1 and v0.2.2, rollback and uninstall on the test image. Confirm unrelated
       rc.local entries and shell profiles are unchanged.
 
 Use `sudo journalctl -u x873.service -b -1` for the previous boot if retained.
