@@ -99,7 +99,9 @@ The installer checks the Pi model, GPIO chip and libgpiod version.
 `xSoft.sh 0 23`. Both scripts are installed under `/usr/local/lib/x873`.
 See the [shared script license](#shared-script-license).
 
-The monitor polls every 200 ms when idle and every 20 ms during a pulse.
+The monitor waits 100 ms between idle checks and 20 ms during a pulse.
+It logs the measured duration even for ignored pulses. For shutdown, the
+log shows when the threshold was crossed, which may precede the falling edge.
 The thresholds apply to the detected GPIO4 signal, separate from the time
 your finger holds the button. Up to 200 ms is ignored. Over 200 through
 600 ms requests reboot on release. Over 600 ms requests shutdown. Polling

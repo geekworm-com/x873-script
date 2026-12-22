@@ -45,7 +45,10 @@ clock_ms() {
 
 while true; do
     read_pin
-    if [[ $level == 0 ]]; then sleep 0.2; continue; fi
+    # Poll every 100 ms while idle to limit gpioget calls and reduce the
+    # detection delay of the old 200 ms loop. Sample every 20 ms while HIGH
+    # to distinguish reboot and shutdown pulses. by codex on 2026.12.22
+    if [[ $level == 0 ]]; then sleep 0.1; continue; fi
     clock_ms
     start=$now
     while [[ $level == 1 ]]; do
@@ -55,6 +58,9 @@ while true; do
         elapsed=$((now - start))
         if (( elapsed > 600 )); then break; fi
     done
+    # Log even ignored pulses. For shutdown this is time to the threshold,
+    # since we act before waiting for the falling edge.
+    echo "GPIO$SHUTDOWN: pulse duration = $elapsed ms"
     (( elapsed > 200 )) || continue
 
     if [[ -n $run ]]; then rm -f "$run/ready"; fi
