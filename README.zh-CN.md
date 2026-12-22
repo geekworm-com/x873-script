@@ -54,17 +54,26 @@ sudo x873off
 
 命令执行成功只表示发出了按键脉冲。请观察电源指示灯，并确认下次可以正常开机。普通系统关机命令可能让扩展板继续供电。详见[实物测试清单](TODO.md#board-checks)。
 
-## 卸载
+## 卸载或更新
 
-请在安装时使用的同一份代码目录中执行。切换分支或安装新版前，请先卸载当前版本。
+**请先备份对已安装文件所做的修改。** 卸载脚本会停止服务并删除已安装的 `xPWR.sh`、`xSoft.sh`、`x873off` 和 `x873.service`，包括本地修改。若这些路径是符号链接，脚本会停止操作。其他文件、自定义 systemd 配置和调试日志会保留。
+
+仅卸载时，在项目目录执行以下命令。已拉取新版代码也可以直接卸载。
 
 ```sh
 sudo bash uninstall.sh
 ```
 
-发现已安装文件与当前副本不一致时，脚本会在停止服务前退出。请先核对差异并备份本地修改。确认要删除全部四个安装文件及其中的修改后，可执行 `sudo bash uninstall.sh --force`。即使使用 `--force`，脚本也会拒绝删除这些路径上的符号链接。其他文件、自定义 systemd 配置和调试日志会保留。
+更新当前分支时，依次执行以下命令。任何一步失败都请先停止。
 
-卸载成功后，运行 `git pull --ff-only` 更新当前分支，或用 `git switch bookworm` / `git switch main` 切换分支。然后重新运行 `sudo bash install.sh` 并检查服务状态。
+```sh
+git pull --ff-only
+sudo bash uninstall.sh
+sudo bash install.sh
+sudo systemctl status x873.service --no-pager
+```
+
+切换分支时，先卸载，再执行 `git switch main` 或 `git switch bookworm`。用 `git pull --ff-only` 更新所选分支后，重新安装并检查服务状态。
 
 ## 故障排查
 
