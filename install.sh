@@ -13,7 +13,19 @@ done
 
 grep -aq '^Raspberry Pi 4 Model B' /proc/device-tree/model || { echo "Requires Pi 4B" >&2; exit 1; }
 for tool in gpioset gpioget gpiodetect flock; do
-    command -v "$tool" >/dev/null || { apt-get install -y gpiod util-linux; break; }
+    command -v "$tool" >/dev/null && continue
+    if command -v apt-get >/dev/null; then
+        apt-get install -y gpiod util-linux
+        break
+    fi
+    # Leave the full system upgrade on Manjaro to the user. by codex on 2026.12.22
+    if command -v pacman >/dev/null; then
+        echo "Missing $tool. Review the system upgrade, then run:" >&2
+        echo "sudo pacman -Syu --needed libgpiod util-linux" >&2
+    else
+        echo "Missing $tool. Install the libgpiod tools and util-linux manually." >&2
+    fi
+    exit 1
 done
 # Verify the board and tool syntax before starting the monitor.
 gpiodetect | grep -q '^gpiochip0 .*bcm2711' || { echo "Expected BCM2711 gpiochip0" >&2; exit 1; }

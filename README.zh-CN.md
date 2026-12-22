@@ -23,6 +23,17 @@ sudo systemctl status x873.service --no-pager
 
 已有本地副本时，可直接进入对应分支的项目目录运行安装命令。安装脚本会按需安装 `gpiod` 和 `util-linux`，不会修改 `rc.local`、`config.txt` 或 Shell 配置文件。
 
+## Manjaro ARM（暂未实测）
+
+**Manjaro ARM 暂未进行实机测试。** 请使用运行 systemd 的 Raspberry Pi 4B，并确认 gpiochip0 对应 BCM2711。跳过上面的 APT 命令。缺少 GPIO 工具或 `flock` 时，安装脚本会提示以下安装命令并退出。第一条命令会同时升级整个系统，请确认后再手动执行。
+
+```sh
+sudo pacman -Syu --needed libgpiod util-linux
+gpioset --version
+```
+
+libgpiod 2.x 请选择 [main](https://github.com/geekworm-com/x873-script/tree/main)，1.x 请选择 [bookworm](https://github.com/geekworm-com/x873-script/tree/bookworm)。进入对应分支的项目目录运行 `sudo bash install.sh`，然后用 `sudo systemctl status x873.service --no-pager` 检查服务状态。
+
 ## 电源按键和软件关机
 
 | 操作 | 预期结果 |
