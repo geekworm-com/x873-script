@@ -33,6 +33,23 @@ run the installation command from its directory. The installer can install
 missing gpiod and util-linux packages. It leaves rc.local, config.txt
 and shell profiles untouched.
 
+## Manjaro ARM (untested)
+
+**Manjaro ARM has not been tested on hardware.** Use a Raspberry Pi 4B with
+systemd and BCM2711 on gpiochip0. Skip the APT commands above. If GPIO tools
+or `flock` are missing, the installer prints the command below and exits.
+Review the full system upgrade before running it yourself.
+
+```sh
+sudo pacman -Syu --needed libgpiod util-linux
+gpioset --version
+```
+
+Use [main](https://github.com/geekworm-com/x873-script/tree/main) for libgpiod 2.x
+or [bookworm](https://github.com/geekworm-com/x873-script/tree/bookworm) for 1.x.
+From the matching branch directory, run `sudo bash install.sh` and check
+`sudo systemctl status x873.service --no-pager`.
+
 ## Use the power button
 
 | Action | Expected behavior |
