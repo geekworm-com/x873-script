@@ -72,24 +72,31 @@ The command sends a button pulse. A successful command alone does not confirm
 power removal. Check the board LED and the next startup. A normal OS shutdown
 may leave the shield powered. See the [functional checklist](TODO.md#board-checks).
 
-## Uninstall
+## Uninstall or update
 
-Use the same checkout you installed from. Before switching branches or
-installing a newer build, remove the current installation first.
+**Back up any edits to installed files first.** Uninstall stops the service
+and removes the installed copies of `xPWR.sh`, `xSoft.sh`, `x873off` and
+`x873.service`, including local edits. It rejects symbolic links at those
+paths and leaves other files, custom systemd drop-ins and debug logs in place.
+
+To uninstall, run this command from the project directory, even after a pull.
 
 ```sh
 sudo bash uninstall.sh
 ```
 
-If an installed file differs from this checkout, the uninstaller stops before
-changing anything. Review the differences and back up local edits first.
-To discard changes to all four installed files, run `sudo bash uninstall.sh --force`.
-Symbolic links at those paths are refused even with `--force`. Other files,
-custom systemd drop-ins and debug logs are left in place.
+To update the current branch, run these commands in order. Stop if a step fails.
 
-After a successful uninstall, use `git pull --ff-only` to update the current
-branch or `git switch bookworm` / `git switch main` to change branches.
-Run `sudo bash install.sh` again and check the service status.
+```sh
+git pull --ff-only
+sudo bash uninstall.sh
+sudo bash install.sh
+sudo systemctl status x873.service --no-pager
+```
+
+To switch branches, uninstall first, then run `git switch main` or
+`git switch bookworm`. Update the selected branch with `git pull --ff-only`,
+reinstall and check the service.
 
 ## Troubleshooting
 
