@@ -56,9 +56,6 @@ while true; do
         elapsed=$((now - start))
         if (( elapsed > 600 )); then break; fi
     done
-    # Log even ignored pulses. For shutdown this is time to the threshold,
-    # since we act before waiting for the falling edge.
-    echo "GPIO$SHUTDOWN: pulse duration = $elapsed ms"
     (( elapsed > 200 )) || continue
 
     if [[ -n $run ]]; then rm -f "$run/ready"; fi
