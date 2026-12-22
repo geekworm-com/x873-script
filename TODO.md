@@ -31,6 +31,13 @@ Exclude the 7-second forced power cut from routine tests.
   waveform and shutdown margin does the board actually provide? If shutdown stalls, reboots or cuts power too early, compare logs
   with a simultaneous capture of BCM23 and BCM4 when equipment is available.
 
+## Deferred work
+
+- [ ] Evaluate `gpiomon` for lower idle CPU use. Compare it with 100 ms
+  polling on libgpiod 1.x and 2.x. Verify that a sustained high signal
+  still triggers shutdown after 600 ms without waiting for a falling edge,
+  and that `x873off` can check readiness without competing for GPIO4.
+
 ## Shared script provenance
 
 Adapted from Geekworm revision 8018ed2. The service and command supply the GPIO
