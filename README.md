@@ -81,9 +81,15 @@ installing a newer build, remove the current installation first.
 sudo bash uninstall.sh
 ```
 
-The uninstaller checks the four files before stopping the service. It refuses
-to remove files that differ from this checkout. If startup fails, check the
-logs below and run the uninstaller before retrying.
+If an installed file differs from this checkout, the uninstaller stops before
+changing anything. Review the differences and back up local edits first.
+To discard changes to all four installed files, run `sudo bash uninstall.sh --force`.
+Symbolic links at those paths are refused even with `--force`. Other files,
+custom systemd drop-ins and debug logs are left in place.
+
+After a successful uninstall, use `git pull --ff-only` to update the current
+branch or `git switch bookworm` / `git switch main` to change branches.
+Run `sudo bash install.sh` again and check the service status.
 
 ## Troubleshooting
 
@@ -117,8 +123,6 @@ The installer checks the Pi model, GPIO chip and libgpiod version.
 See the [shared script license](#shared-script-license).
 
 The monitor waits 100 ms between idle checks and 20 ms during a pulse.
-It logs the measured duration even for ignored pulses. For shutdown, the
-log shows when the threshold was crossed, which may precede the falling edge.
 The thresholds apply to the detected GPIO4 signal, separate from the time
 your finger holds the button. Up to 200 ms is ignored. Over 200 through
 600 ms requests reboot on release. Over 600 ms requests shutdown. Polling
